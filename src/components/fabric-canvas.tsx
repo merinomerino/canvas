@@ -17,12 +17,25 @@ export const FabricCanvas = memo(function FabricCanvas({ sizeCm, onReady }: Fabr
   // Initialize canvas only once
   useEffect(() => {
     if (!canvasEl.current) return;
+    
+    const dpi = 96;
+    const canvasWidthPx = cmToPx(sizeCm.width, dpi);
+    const canvasHeightPx = cmToPx(sizeCm.height, dpi);
+    
+    const clipPath = new fabric.Rect({
+        left: 0,
+        top: 0,
+        width: canvasWidthPx,
+        height: canvasHeightPx,
+        absolutePositioned: true
+    });
 
     const canvas = new fabric.Canvas(canvasEl.current, {
       selectionColor: 'rgba(208, 184, 255, 0.3)',
       selectionBorderColor: 'rgb(208, 184, 255)',
       selectionLineWidth: 2,
       preserveObjectStacking: true,
+      clipPath: clipPath,
     });
     fabricCanvasRef.current = canvas;
     onReady(canvas);
@@ -32,7 +45,7 @@ export const FabricCanvas = memo(function FabricCanvas({ sizeCm, onReady }: Fabr
       canvas.dispose();
       fabricCanvasRef.current = null;
     };
-  }, [onReady]);
+  }, [onReady, sizeCm.height, sizeCm.width]);
 
   // Handle canvas resizing and dimension changes
   useEffect(() => {
@@ -58,6 +71,16 @@ export const FabricCanvas = memo(function FabricCanvas({ sizeCm, onReady }: Fabr
           width: canvasWidthPx,
           height: canvasHeightPx
       });
+      
+      const clipPath = new fabric.Rect({
+          left: 0,
+          top: 0,
+          width: canvasWidthPx,
+          height: canvasHeightPx,
+          absolutePositioned: true
+      });
+      canvas.clipPath = clipPath;
+
       canvas.setViewportTransform([scale, 0, 0, scale, 0, 0]);
       
       canvas.setWidth(canvasWidthPx);
