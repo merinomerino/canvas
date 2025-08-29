@@ -11,7 +11,6 @@ interface FabricCanvasProps {
 
 export const FabricCanvas = memo(function FabricCanvas({ sizeCm, onReady }: FabricCanvasProps) {
   const canvasEl = useRef<HTMLCanvasElement>(null);
-  const canvasContainer = useRef<HTMLDivElement>(null);
   const fabricCanvasRef = useRef<fabric.Canvas | null>(null);
 
   // Initialize canvas only once
@@ -23,6 +22,7 @@ export const FabricCanvas = memo(function FabricCanvas({ sizeCm, onReady }: Fabr
       selectionBorderColor: 'rgb(208, 184, 255)',
       selectionLineWidth: 2,
       preserveObjectStacking: true,
+      backgroundColor: '#f0f0f0', // BG for the entire workspace
     });
     fabricCanvasRef.current = canvas;
     onReady(canvas);
@@ -38,68 +38,88 @@ export const FabricCanvas = memo(function FabricCanvas({ sizeCm, onReady }: Fabr
   // Handle canvas resizing and dimension changes
   useEffect(() => {
     const canvas = fabricCanvasRef.current;
-    const container = canvasContainer.current;
-    if (!canvas || !container) return;
+    if (!canvas) return;
 
     const dpi = 96;
     const visibleWidthPx = cmToPx(sizeCm.width, dpi);
     const visibleHeightPx = cmToPx(sizeCm.height, dpi);
-
+    
     // Make the fabric canvas larger than the visible area to show controls
-    const PADDING = 100; // Extra space around the visible area
+    const PADDING = 200; // Extra space around the visible area
     const canvasWidthPx = visibleWidthPx + PADDING * 2;
     const canvasHeightPx = visibleHeightPx + PADDING * 2;
-
-    const updateCanvasSize = () => {
-      const parent = container.parentElement;
-      if (!parent) return;
-
-      const availableWidth = parent.offsetWidth * 0.9;
-      const availableHeight = parent.offsetHeight * 0.9;
-      
-      const scale = Math.min(
-        availableWidth / visibleWidthPx,
-        availableHeight / visibleHeightPx
-      );
-      
-      container.style.width = `${visibleWidthPx * scale}px`;
-      container.style.height = `${visibleHeightPx * scale}px`;
-      
-      canvas.setDimensions({
+    
+    canvas.setDimensions({
         width: canvasWidthPx,
         height: canvasHeightPx,
-      });
-
-      canvas.setZoom(scale);
-      // Center the viewport on the visible area
-      const vpt = canvas.viewportTransform;
-      if(vpt) {
-        vpt[4] = (container.offsetWidth - (visibleWidthPx * scale)) / 2 - (PADDING * scale);
-        vpt[5] = (container.offsetHeight - (visibleHeightPx * scale)) / 2 - (PADDING * scale);
-      }
-      
-      canvas.renderAll();
-    };
-
-    updateCanvasSize();
+    });
     
-    const ro = new ResizeObserver(updateCanvasSize);
-    if(container.parentElement) {
-      ro.observe(container.parentElement);
+    // Define the visible area as a clipPath
+    const clipRect = new fabric.Rect({
+        left: PADDING,
+        top: PADDING,
+        width: visibleWidthPx,
+        height: visibleHeightPx,
+        fill: '#ffffff',
+        selectable: false,
+        evented: false,
+    });
+    canvas.clipPath = clipRect;
+    
+    const parent = canvasEl.current?.parentElement;
+    if (!parent) return;
+
+    const availableWidth = parent.offsetWidth;
+    const availableHeight = parent.offsetHeight;
+    
+    const scale = Math.min(
+      availableWidth / (visibleWidthPx + 40), // add some padding to the view
+      availableHeight / (visibleHeightPx + 40)
+    ) * 0.95;
+
+    canvas.setZoom(scale);
+    // Center the viewport on the visible area
+    const vpt = canvas.viewportTransform;
+    if(vpt) {
+        vpt[4] = (availableWidth - visibleWidthPx * scale) / 2 - (PADDING * scale);
+        vpt[5] = (availableHeight - visibleHeightPx * scale) / 2 - (PADDING * scale);
     }
     
+    canvas.renderAll();
 
+    const ro = new ResizeObserver(() => {
+        // Recalculate scale and position on resize
+        const newParent = canvasEl.current?.parentElement;
+        if (!newParent) return;
+        const newAvailableWidth = newParent.offsetWidth;
+        const newAvailableHeight = newParent.offsetHeight;
+        
+        const newScale = Math.min(
+            newAvailableWidth / (visibleWidthPx + 40),
+            newAvailableHeight / (visibleHeightPx + 40)
+        ) * 0.95;
+        
+        canvas.setZoom(newScale);
+        const newVpt = canvas.viewportTransform;
+        if(newVpt) {
+            newVpt[4] = (newAvailableWidth - visibleWidthPx * newScale) / 2 - (PADDING * newScale);
+            newVpt[5] = (newAvailableHeight - visibleHeightPx * newScale) / 2 - (PADDING * newScale);
+        }
+        canvas.renderAll();
+    });
+    
+    if(parent) {
+      ro.observe(parent);
+    }
+    
     return () => {
       ro.disconnect();
     };
   }, [sizeCm]);
 
   return (
-    <div 
-      ref={canvasContainer} 
-      className="overflow-hidden border border-dashed rounded-lg shadow-inner bg-muted/20"
-    >
-      <canvas ref={canvasEl}/>
+    <div className="w-full h-full flex items-center justify-center">
+        <canvas ref={canvasEl} className="border border-dashed rounded-lg shadow-inner" />
     </div>
   );
 });

@@ -47,34 +47,11 @@ export function CanvasComposer() {
   const addBackground = useCallback(() => {
     const canvas = fabricCanvasRef.current;
     if (!canvas) return;
-
-    const dpi = 96;
-    const widthPx = cmToPx(lienzoCm.width, dpi);
-    const heightPx = cmToPx(lienzoCm.height, dpi);
-
-    // Remove old background if it exists
-    const oldBackground = canvas.getObjects().find(o => o.data?.type === 'background');
-    if (oldBackground) {
-        canvas.remove(oldBackground);
-    }
-    
-    const PADDING = 100;
-    const background = new fabric.Rect({
-      left: PADDING,
-      top: PADDING,
-      width: widthPx,
-      height: heightPx,
-      fill: '#ffffff',
-      selectable: false,
-      evented: false,
-      data: { type: 'background' },
-    });
-    
-    canvas.add(background);
-    canvas.sendToBack(background);
+  
+    // The background is now the clipPath, so no need to add a rect
     canvas.renderAll();
     updateLayers();
-  }, [lienzoCm.width, lienzoCm.height, updateLayers]);
+  }, [updateLayers]);
 
 
   const saveState = useCallback(() => {
@@ -172,10 +149,10 @@ export function CanvasComposer() {
       if (!data) return;
 
       fabric.Image.fromURL(data, (img) => {
-        if (!img) return;
+        if (!img || !fabricCanvas.clipPath) return;
 
-        const canvasWidth = cmToPx(lienzoCm.width);
-        const canvasHeight = cmToPx(lienzoCm.height);
+        const canvasWidth = fabricCanvas.clipPath.width!;
+        const canvasHeight = fabricCanvas.clipPath.height!;
         
         img.scaleToWidth(canvasWidth * 0.8);
         if (img.getScaledHeight() > canvasHeight * 0.8) {
@@ -183,11 +160,7 @@ export function CanvasComposer() {
         }
         
         fabricCanvas.add(img);
-        
-        const background = fabricCanvas.getObjects().find(o => o.data?.type === 'background');
-        if (background) {
-          fabricCanvas.centerObject(img);
-        }
+        fabricCanvas.centerObject(img);
 
         img.setCoords();
         fabricCanvas.setActiveObject(img);
@@ -205,13 +178,12 @@ export function CanvasComposer() {
 
   const handleExport = () => {
     const fabricCanvas = fabricCanvasRef.current;
-    const background = fabricCanvas?.getObjects().find(o => o.data?.type === 'background');
-
-    if (!fabricCanvas || !background) {
+    
+    if (!fabricCanvas || !fabricCanvas.clipPath) {
       toast({
         variant: "destructive",
         title: "Canvas Error",
-        description: "The canvas background is not available for export.",
+        description: "The canvas is not available for export.",
       });
       return;
     }
@@ -225,13 +197,10 @@ export function CanvasComposer() {
       });
       return;
     }
+    
+    const bounds = fabricCanvas.clipPath.getBoundingRect();
 
-    const bounds = background.getBoundingRect();
-
-    const originalVpt = fabricCanvas.viewportTransform;
-    // Temporarily reset viewport for export
-    fabricCanvas.setViewportTransform([1, 0, 0, 1, 0, 0]);
-
+    // Temporarily set clipTo to render only the clipped area
     const dataURL = fabricCanvas.toDataURL({
       format: 'png',
       quality: 1.0,
@@ -241,8 +210,6 @@ export function CanvasComposer() {
       height: bounds.height,
     });
     
-    // Restore viewport
-    if(originalVpt) fabricCanvas.setViewportTransform(originalVpt);
     fabricCanvas.renderAll();
 
     setDesignDataURL(dataURL);
@@ -302,31 +269,6 @@ export function CanvasComposer() {
         canvas.on('selection:created', onSelection);
         canvas.on('selection:updated', onSelection);
         canvas.on('selection:cleared', onSelection);
-        canvas.on('object:moving', (e) => {
-            if (!e.target) return;
-        
-            const obj = e.target;
-            const bound = obj.getBoundingRect();
-            const background = canvas.getObjects().find(o => o.data?.type === 'background');
-            if(!background) return;
-
-            const canvasBound = background.getBoundingRect();
-            const { left, top, width, height } = canvasBound;
-        
-            // Check boundaries
-            if (bound.left >= left + width - bound.width) {
-              obj.left = left + width - bound.width;
-            }
-            if (bound.top >= top + height - bound.height) {
-              obj.top = top + height - bound.height;
-            }
-            if (bound.left < left) {
-              obj.left = left;
-            }
-            if (bound.top < top) {
-              obj.top = top;
-            }
-        });
 
         updateLayers();
     }
