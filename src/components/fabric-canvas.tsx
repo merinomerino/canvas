@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useEffect, useRef } from 'react';
+import React, { useEffect, useRef, memo } from 'react';
 import { fabric } from 'fabric';
 import { cmToPx } from '@/lib/conversions';
 
@@ -9,7 +9,7 @@ interface FabricCanvasProps {
   onReady: (canvas: fabric.Canvas | null) => void;
 }
 
-export function FabricCanvas({ sizeCm, onReady }: FabricCanvasProps) {
+export const FabricCanvas = memo(function FabricCanvas({ sizeCm, onReady }: FabricCanvasProps) {
   const canvasEl = useRef<HTMLCanvasElement>(null);
   const canvasContainer = useRef<HTMLDivElement>(null);
   const fabricCanvasRef = useRef<fabric.Canvas | null>(null);
@@ -44,6 +44,7 @@ export function FabricCanvas({ sizeCm, onReady }: FabricCanvasProps) {
         selectionColor: 'rgba(208, 184, 255, 0.3)',
         selectionBorderColor: 'rgb(208, 184, 255)',
         selectionLineWidth: 2,
+        preserveObjectStacking: true,
       });
       
       canvas.setDimensions({
@@ -92,4 +93,4 @@ export function FabricCanvas({ sizeCm, onReady }: FabricCanvasProps) {
       <canvas ref={canvasEl} className="border border-dashed rounded-lg shadow-inner bg-white" />
     </div>
   );
-}
+});

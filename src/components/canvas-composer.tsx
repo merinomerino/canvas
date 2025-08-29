@@ -1,9 +1,9 @@
 "use client";
 
-import { useState, useRef, useCallback } from 'react';
+import { useState, useRef, useCallback, useEffect } from 'react';
 import type { fabric } from 'fabric';
 import dynamic from 'next/dynamic';
-import { Download, Upload, ZoomIn, ZoomOut, Redo, Undo } from 'lucide-react';
+import { Download, Upload, ZoomIn, ZoomOut, Redo, Undo, Trash2 } from 'lucide-react';
 
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
@@ -18,6 +18,11 @@ const FabricCanvas = dynamic(() => import('./fabric-canvas').then(mod => mod.Fab
   loading: () => <div className="w-full h-full bg-muted/50 rounded-lg flex items-center justify-center animate-pulse">Loading Canvas...</div>
 });
 
+type HistoryState = {
+  undo: string[];
+  redo: string[];
+};
+
 export function CanvasComposer() {
   const [lienzoCm, setLienzoCm] = useState({ width: 8.5, height: 11 });
   const [lienzoInput, setLienzoInput] = useState({ width: '8.5', height: '11' });
@@ -25,17 +30,57 @@ export function CanvasComposer() {
   const fabricCanvasRef = useRef<fabric.Canvas | null>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
   const { toast } = useToast();
+  const [history, setHistory] = useState<HistoryState>({ undo: [], redo: [] });
+  const [isCanvasModified, setIsCanvasModified] = useState(false);
 
-  const handleLienzoInputChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-    setLienzoInput({ ...lienzoInput, [e.target.name]: e.target.value });
+  const saveState = useCallback(() => {
+    const canvas = fabricCanvasRef.current;
+    if (canvas && isCanvasModified) {
+      const json = JSON.stringify(canvas.toJSON());
+      setHistory(prev => ({
+        undo: [...prev.undo, json],
+        redo: []
+      }));
+      setIsCanvasModified(false);
+    }
+  }, [isCanvasModified]);
+  
+  const handleUndo = () => {
+    const canvas = fabricCanvasRef.current;
+    if (canvas && history.undo.length > 1) { // aalways keep one state
+      const lastState = history.undo.pop() as string;
+      const currentState = history.undo[history.undo.length -1];
+      setHistory(prev => ({
+        ...prev,
+        redo: [lastState, ...prev.redo],
+      }));
+      canvas.loadFromJSON(JSON.parse(currentState), () => {
+        canvas.renderAll();
+      });
+    }
   };
 
+  const handleRedo = () => {
+    const canvas = fabricCanvasRef.current;
+    if (canvas && history.redo.length > 0) {
+      const nextState = history.redo.shift() as string;
+       setHistory(prev => ({
+        undo: [...prev.undo, nextState],
+        redo: [...prev.redo],
+      }));
+      canvas.loadFromJSON(JSON.parse(nextState), () => {
+        canvas.renderAll();
+      });
+    }
+  };
+  
   const applyCanvasSize = () => {
     const width = parseFloat(lienzoInput.width);
     const height = parseFloat(lienzoInput.height);
     if (!isNaN(width) && !isNaN(height) && width > 0 && height > 0) {
       setLienzoCm({ width, height });
-      setDesignDataURL(null); // Reset print preview when canvas size changes
+      setDesignDataURL(null);
+      setHistory({ undo: [], redo: [] }); // Reset history on canvas change
     } else {
       toast({
         variant: "destructive",
@@ -46,24 +91,13 @@ export function CanvasComposer() {
   };
 
   const handleImageUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
-    console.log("handleImageUpload triggered");
     const file = e.target.files?.[0];
     const fabricCanvas = fabricCanvasRef.current;
 
-    if (!file) {
-      console.log("No file selected");
-      return;
-    }
-    if(!fabricCanvas) {
-      console.log("Fabric canvas not ready");
-      return;
-    }
-
-    console.log("File selected:", file.name, file.type);
+    if (!file || !fabricCanvas) return;
 
     const validImageTypes = ['image/jpeg', 'image/png', 'image/gif', 'image/svg+xml'];
     if (!validImageTypes.includes(file.type)) {
-      console.log("Invalid file type");
       toast({
         variant: "destructive",
         title: "Invalid File Type",
@@ -75,44 +109,29 @@ export function CanvasComposer() {
     
     const reader = new FileReader();
     reader.onload = (f) => {
-      console.log("FileReader onload event");
       const data = f.target?.result as string;
-      if (!data) {
-        console.log("FileReader result is empty");
-        return;
-      }
-      console.log("Image data URL created, length:", data.length);
+      if (!data) return;
+      
       fabric.Image.fromURL(data, (img) => {
-        console.log("fabric.Image.fromURL callback executed");
-        if (!img) {
-            console.error("Failed to create fabric.Image object");
-            return;
-        }
+        if (!img) return;
+
         const canvasWidth = fabricCanvas.getWidth() ?? 0;
         const canvasHeight = fabricCanvas.getHeight() ?? 0;
-        console.log("Canvas dimensions:", canvasWidth, "x", canvasHeight);
-
+        
         img.scaleToWidth(canvasWidth * 0.8);
         if (img.getScaledHeight() > canvasHeight * 0.8) {
           img.scaleToHeight(canvasHeight * 0.8);
         }
-        console.log("Image scaled");
-
+        
         fabricCanvas.add(img);
-        console.log("Image added to canvas");
         fabricCanvas.centerObject(img);
-        console.log("Image centered");
+        img.setCoords();
         fabricCanvas.setActiveObject(img);
-        console.log("Image set as active object");
         fabricCanvas.requestRenderAll();
-        console.log("Canvas re-rendered");
+        setIsCanvasModified(true); // Mark canvas as modified
       }, { crossOrigin: 'anonymous' });
     };
-    reader.onerror = (error) => {
-        console.error("FileReader error:", error);
-    };
     reader.readAsDataURL(file);
-    console.log("FileReader.readAsDataURL called");
     if (e.target) e.target.value = '';
   };
 
@@ -130,11 +149,20 @@ export function CanvasComposer() {
       });
       return;
     }
+    // Set background to transparent for export, then revert
+    const originalBg = fabricCanvas.backgroundColor;
+    fabricCanvas.backgroundColor = 'transparent';
+    fabricCanvas.renderAll();
+
     const dataURL = fabricCanvas.toDataURL({
       format: 'png',
       quality: 1.0,
       multiplier: 300 / 96,
     });
+
+    fabricCanvas.backgroundColor = originalBg;
+    fabricCanvas.renderAll();
+
     setDesignDataURL(dataURL);
     toast({
       title: "Design Exported",
@@ -144,16 +172,54 @@ export function CanvasComposer() {
   
   const zoomIn = () => {
     const canvas = fabricCanvasRef.current;
-    if (canvas) canvas.setZoom(canvas.getZoom() * 1.1);
+    if (canvas) {
+      const newZoom = canvas.getZoom() * 1.1;
+      canvas.setZoom(newZoom > 5 ? 5 : newZoom);
+    }
   };
   const zoomOut = () => {
     const canvas = fabricCanvasRef.current;
-    if (canvas) canvas.setZoom(canvas.getZoom() / 1.1);
+    if (canvas) {
+      const newZoom = canvas.getZoom() / 1.1;
+       canvas.setZoom(newZoom < 0.1 ? 0.1 : newZoom);
+    }
   };
   
+  const deleteSelected = () => {
+    const canvas = fabricCanvasRef.current;
+    if (canvas) {
+        const activeObjects = canvas.getActiveObjects();
+        if(activeObjects.length > 0) {
+            activeObjects.forEach(obj => canvas.remove(obj));
+            canvas.discardActiveObject();
+            canvas.requestRenderAll();
+            setIsCanvasModified(true);
+        }
+    }
+  };
+
   const setCanvas = useCallback((canvas: fabric.Canvas | null) => {
     fabricCanvasRef.current = canvas;
+    if (canvas) {
+        // Initial state save
+        const json = JSON.stringify(canvas.toJSON());
+        setHistory({ undo: [json], redo: [] });
+        
+        canvas.on('object:modified', () => setIsCanvasModified(true));
+        canvas.on('object:added', () => setIsCanvasModified(true));
+        canvas.on('object:removed', () => setIsCanvasModified(true));
+    }
   }, []);
+
+  // Effect to save state after a modification and a short delay
+  useEffect(() => {
+    if (isCanvasModified) {
+      const handler = setTimeout(() => {
+        saveState();
+      }, 500);
+      return () => clearTimeout(handler);
+    }
+  }, [isCanvasModified, saveState]);
 
   return (
     <div className="flex flex-col h-screen bg-background text-foreground font-body">
@@ -174,11 +240,11 @@ export function CanvasComposer() {
               <div className="grid grid-cols-2 gap-4">
                 <div className="space-y-2">
                   <Label htmlFor="width">Width (cm)</Label>
-                  <Input id="width" name="width" type="number" step="0.1" value={lienzoInput.width} onChange={handleLienzoInputChange} />
+                  <Input id="width" name="width" type="number" step="0.1" value={lienzoInput.width} onChange={(e) => setLienzoInput({...lienzoInput, width: e.target.value})} />
                 </div>
                 <div className="space-y-2">
                   <Label htmlFor="height">Height (cm)</Label>
-                  <Input id="height" name="height" type="number" step="0.1" value={lienzoInput.height} onChange={handleLienzoInputChange} />
+                  <Input id="height" name="height" type="number" step="0.1" value={lienzoInput.height} onChange={(e) => setLienzoInput({...lienzoInput, height: e.target.value})} />
                 </div>
               </div>
               <Button onClick={applyCanvasSize} className="w-full mt-4 bg-primary/80 hover:bg-primary text-primary-foreground">Apply Size</Button>
@@ -212,8 +278,11 @@ export function CanvasComposer() {
         </aside>
         <main className="flex-1 p-8 flex flex-col items-center justify-center bg-muted/30 relative">
             <div className="absolute top-4 left-4 z-10 flex gap-2">
-                <Button variant="outline" size="icon" onClick={zoomIn}><ZoomIn/></Button>
-                <Button variant="outline" size="icon" onClick={zoomOut}><ZoomOut/></Button>
+                <Button variant="outline" size="icon" onClick={zoomIn} title="Zoom In"><ZoomIn/></Button>
+                <Button variant="outline" size="icon" onClick={zoomOut} title="Zoom Out"><ZoomOut/></Button>
+                <Button variant="outline" size="icon" onClick={handleUndo} title="Undo" disabled={history.undo.length <= 1}><Undo/></Button>
+                <Button variant="outline" size="icon" onClick={handleRedo} title="Redo" disabled={history.redo.length === 0}><Redo/></Button>
+                <Button variant="destructive" size="icon" onClick={deleteSelected} title="Delete Selected"><Trash2/></Button>
             </div>
           <FabricCanvas sizeCm={lienzoCm} onReady={setCanvas} />
         </main>
