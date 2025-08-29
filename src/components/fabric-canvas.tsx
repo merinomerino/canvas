@@ -14,20 +14,38 @@ export const FabricCanvas = memo(function FabricCanvas({ sizeCm, onReady }: Fabr
   const canvasContainer = useRef<HTMLDivElement>(null);
   const fabricCanvasRef = useRef<fabric.Canvas | null>(null);
 
+  // Initialize canvas only once
   useEffect(() => {
-    if (!canvasEl.current || !canvasContainer.current) return;
+    if (!canvasEl.current) return;
+
+    const canvas = new fabric.Canvas(canvasEl.current, {
+      backgroundColor: '#ffffff',
+      selectionColor: 'rgba(208, 184, 255, 0.3)',
+      selectionBorderColor: 'rgb(208, 184, 255)',
+      selectionLineWidth: 2,
+      preserveObjectStacking: true,
+    });
+    fabricCanvasRef.current = canvas;
+    onReady(canvas);
+
+    return () => {
+      onReady(null);
+      canvas.dispose();
+      fabricCanvasRef.current = null;
+    };
+  }, [onReady]);
+
+  // Handle canvas resizing and dimension changes
+  useEffect(() => {
+    const canvas = fabricCanvasRef.current;
+    const container = canvasContainer.current;
+    if (!canvas || !container) return;
 
     const dpi = 96;
     const canvasWidthPx = cmToPx(sizeCm.width, dpi);
     const canvasHeightPx = cmToPx(sizeCm.height, dpi);
     
-    const container = canvasContainer.current;
-    
-    const initCanvas = () => {
-      if (fabricCanvasRef.current) {
-        fabricCanvasRef.current.dispose();
-      }
-
+    const updateCanvasSize = () => {
       const availableWidth = container.offsetWidth * 0.9;
       const availableHeight = container.offsetHeight * 0.9;
 
@@ -37,56 +55,30 @@ export const FabricCanvas = memo(function FabricCanvas({ sizeCm, onReady }: Fabr
         1
       );
 
-      const canvas = new fabric.Canvas(canvasEl.current, {
-        width: canvasWidthPx,
-        height: canvasHeightPx,
-        backgroundColor: '#ffffff',
-        selectionColor: 'rgba(208, 184, 255, 0.3)',
-        selectionBorderColor: 'rgb(208, 184, 255)',
-        selectionLineWidth: 2,
-        preserveObjectStacking: true,
-      });
-      
       canvas.setDimensions({
-          width: canvasWidthPx * scale,
-          height: canvasHeightPx * scale
+          width: canvasWidthPx,
+          height: canvasHeightPx
       });
-      canvas.setZoom(scale);
-      canvas.renderAll();
+      canvas.setViewportTransform([scale, 0, 0, scale, 0, 0]);
       
-      fabricCanvasRef.current = canvas;
-      onReady(canvas);
-    }
+      canvas.setWidth(canvasWidthPx);
+      canvas.setHeight(canvasHeightPx);
+      
+      canvas.setZoom(scale);
+      
+      canvas.renderAll();
+    };
+
+    updateCanvasSize();
     
-    initCanvas();
-
-    const ro = new ResizeObserver(() => {
-        const canvas = fabricCanvasRef.current;
-        if (!canvas) return;
-
-        const newScale = Math.min(
-          (container.offsetWidth * 0.9) / canvasWidthPx,
-          (container.offsetHeight * 0.9) / canvasHeightPx,
-          1
-        );
-        canvas.setDimensions({
-            width: canvasWidthPx * newScale,
-            height: canvasHeightPx * newScale
-        });
-        canvas.setZoom(newScale);
-        canvas.renderAll();
-    });
+    // We still use ResizeObserver to handle container size changes
+    const ro = new ResizeObserver(updateCanvasSize);
     ro.observe(container);
 
     return () => {
       ro.disconnect();
-      if (fabricCanvasRef.current) {
-        fabricCanvasRef.current.dispose();
-        fabricCanvasRef.current = null;
-      }
-      onReady(null);
     };
-  }, [sizeCm, onReady]);
+  }, [sizeCm]);
 
   return (
     <div ref={canvasContainer} className="w-full h-full flex items-center justify-center">
