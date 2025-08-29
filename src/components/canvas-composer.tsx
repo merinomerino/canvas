@@ -4,7 +4,7 @@ import { useState, useRef, useCallback, useEffect } from 'react';
 import type { fabric } from 'fabric';
 import dynamic from 'next/dynamic';
 import { Download, Upload, ZoomIn, ZoomOut, Redo, Undo, Trash2 } from 'lucide-react';
-import { cmToPx, pxToCm } from '@/lib/conversions';
+import { pxToCm } from '@/lib/conversions';
 
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
@@ -40,19 +40,9 @@ export function CanvasComposer() {
   const updateLayers = useCallback(() => {
     const canvas = fabricCanvasRef.current;
     if (canvas) {
-      setCanvasObjects(canvas.getObjects().filter(o => o.data?.type !== 'background'));
+      setCanvasObjects(canvas.getObjects());
     }
   }, []);
-
-  const addBackground = useCallback(() => {
-    const canvas = fabricCanvasRef.current;
-    if (!canvas) return;
-  
-    // The background is now the clipPath, so no need to add a rect
-    canvas.renderAll();
-    updateLayers();
-  }, [updateLayers]);
-
 
   const saveState = useCallback(() => {
     const canvas = fabricCanvasRef.current;
@@ -114,18 +104,6 @@ export function CanvasComposer() {
     }
   };
 
-  useEffect(() => {
-    const canvas = fabricCanvasRef.current;
-    if (canvas) {
-      addBackground();
-       // Clear existing objects except background
-      const objects = canvas.getObjects().filter(o => o.data?.type !== 'background');
-      objects.forEach(o => canvas.remove(o));
-      canvas.renderAll();
-    }
-  }, [lienzoCm, addBackground]);
-
-
   const handleImageUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     const fabricCanvas = fabricCanvasRef.current;
@@ -149,14 +127,11 @@ export function CanvasComposer() {
       if (!data) return;
 
       fabric.Image.fromURL(data, (img) => {
-        if (!img || !fabricCanvas.clipPath) return;
-
-        const canvasWidth = fabricCanvas.clipPath.width!;
-        const canvasHeight = fabricCanvas.clipPath.height!;
+        if (!img || !fabricCanvas.width || !fabricCanvas.height) return;
         
-        img.scaleToWidth(canvasWidth * 0.8);
-        if (img.getScaledHeight() > canvasHeight * 0.8) {
-          img.scaleToHeight(canvasHeight * 0.8);
+        img.scaleToWidth(fabricCanvas.width * 0.8);
+        if (img.getScaledHeight() > fabricCanvas.height * 0.8) {
+          img.scaleToHeight(fabricCanvas.height * 0.8);
         }
         
         fabricCanvas.add(img);
@@ -179,7 +154,7 @@ export function CanvasComposer() {
   const handleExport = () => {
     const fabricCanvas = fabricCanvasRef.current;
     
-    if (!fabricCanvas || !fabricCanvas.clipPath) {
+    if (!fabricCanvas) {
       toast({
         variant: "destructive",
         title: "Canvas Error",
@@ -197,10 +172,17 @@ export function CanvasComposer() {
       });
       return;
     }
+
+    if (!fabricCanvas.clipPath) {
+      toast({
+        variant: "destructive",
+        title: "Canvas Error",
+        description: "Canvas clipPath is not defined.",
+      });
+      return;
+    }
     
     const bounds = fabricCanvas.clipPath.getBoundingRect();
-
-    // Temporarily set clipTo to render only the clipped area
     const dataURL = fabricCanvas.toDataURL({
       format: 'png',
       quality: 1.0,
@@ -214,8 +196,8 @@ export function CanvasComposer() {
 
     setDesignDataURL(dataURL);
     setDesignCm({
-      width: pxToCm(bounds.width),
-      height: pxToCm(bounds.height),
+      width: lienzoCm.width,
+      height: lienzoCm.height,
     })
 
     toast({
@@ -255,7 +237,6 @@ export function CanvasComposer() {
   const setCanvas = useCallback((canvas: fabric.Canvas | null) => {
     fabricCanvasRef.current = canvas;
     if (canvas) {
-        addBackground();
         // Initial state save
         const json = JSON.stringify(canvas.toJSON(['data']));
         setHistory({ undo: [json], redo: [] });
@@ -272,7 +253,7 @@ export function CanvasComposer() {
 
         updateLayers();
     }
-  }, [updateLayers, addBackground]);
+  }, [updateLayers]);
 
   // Effect to save state after a modification and a short delay
   useEffect(() => {
@@ -364,5 +345,3 @@ export function CanvasComposer() {
     </div>
   );
 }
-
-    
