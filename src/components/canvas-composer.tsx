@@ -22,7 +22,7 @@ export function CanvasComposer() {
   const [lienzoCm, setLienzoCm] = useState({ width: 8.5, height: 11 });
   const [lienzoInput, setLienzoInput] = useState({ width: '8.5', height: '11' });
   const [designDataURL, setDesignDataURL] = useState<string | null>(null);
-  const [fabricCanvas, setFabricCanvas] = useState<fabric.Canvas | null>(null);
+  const fabricCanvasRef = useRef<fabric.Canvas | null>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
   const { toast } = useToast();
 
@@ -48,6 +48,8 @@ export function CanvasComposer() {
   const handleImageUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
     console.log("handleImageUpload triggered");
     const file = e.target.files?.[0];
+    const fabricCanvas = fabricCanvasRef.current;
+
     if (!file) {
       console.log("No file selected");
       return;
@@ -102,7 +104,7 @@ export function CanvasComposer() {
         console.log("Image centered");
         fabricCanvas.setActiveObject(img);
         console.log("Image set as active object");
-        fabricCanvas.renderAll();
+        fabricCanvas.requestRenderAll();
         console.log("Canvas re-rendered");
       }, { crossOrigin: 'anonymous' });
     };
@@ -119,6 +121,7 @@ export function CanvasComposer() {
   };
 
   const handleExport = () => {
+    const fabricCanvas = fabricCanvasRef.current;
     if (!fabricCanvas || fabricCanvas.getObjects().length === 0) {
       toast({
         variant: "destructive",
@@ -139,8 +142,18 @@ export function CanvasComposer() {
     });
   };
   
-  const zoomIn = () => fabricCanvas?.setZoom(fabricCanvas.getZoom() * 1.1);
-  const zoomOut = () => fabricCanvas?.setZoom(fabricCanvas.getZoom() / 1.1);
+  const zoomIn = () => {
+    const canvas = fabricCanvasRef.current;
+    if (canvas) canvas.setZoom(canvas.getZoom() * 1.1);
+  };
+  const zoomOut = () => {
+    const canvas = fabricCanvasRef.current;
+    if (canvas) canvas.setZoom(canvas.getZoom() / 1.1);
+  };
+  
+  const setCanvas = useCallback((canvas: fabric.Canvas | null) => {
+    fabricCanvasRef.current = canvas;
+  }, []);
 
   return (
     <div className="flex flex-col h-screen bg-background text-foreground font-body">
@@ -202,7 +215,7 @@ export function CanvasComposer() {
                 <Button variant="outline" size="icon" onClick={zoomIn}><ZoomIn/></Button>
                 <Button variant="outline" size="icon" onClick={zoomOut}><ZoomOut/></Button>
             </div>
-          <FabricCanvas sizeCm={lienzoCm} onReady={setFabricCanvas} />
+          <FabricCanvas sizeCm={lienzoCm} onReady={setCanvas} />
         </main>
       </div>
     </div>

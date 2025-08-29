@@ -6,12 +6,13 @@ import { cmToPx } from '@/lib/conversions';
 
 interface FabricCanvasProps {
   sizeCm: { width: number; height: number };
-  onReady: (canvas: fabric.Canvas) => void;
+  onReady: (canvas: fabric.Canvas | null) => void;
 }
 
 export function FabricCanvas({ sizeCm, onReady }: FabricCanvasProps) {
   const canvasEl = useRef<HTMLCanvasElement>(null);
   const canvasContainer = useRef<HTMLDivElement>(null);
+  const fabricCanvasRef = useRef<fabric.Canvas | null>(null);
 
   useEffect(() => {
     if (!canvasEl.current || !canvasContainer.current) return;
@@ -21,34 +22,47 @@ export function FabricCanvas({ sizeCm, onReady }: FabricCanvasProps) {
     const canvasHeightPx = cmToPx(sizeCm.height, dpi);
     
     const container = canvasContainer.current;
-    const availableWidth = container.offsetWidth * 0.9;
-    const availableHeight = container.offsetHeight * 0.9;
-
-    const scale = Math.min(
-      availableWidth / canvasWidthPx,
-      availableHeight / canvasHeightPx,
-      1
-    );
-
-    const canvas = new fabric.Canvas(canvasEl.current, {
-      width: canvasWidthPx,
-      height: canvasHeightPx,
-      backgroundColor: '#ffffff',
-      selectionColor: 'rgba(208, 184, 255, 0.3)',
-      selectionBorderColor: 'rgb(208, 184, 255)',
-      selectionLineWidth: 2,
-    });
     
-    canvas.setDimensions({
-        width: canvasWidthPx * scale,
-        height: canvasHeightPx * scale
-    });
-    canvas.setZoom(scale);
-    canvas.renderAll();
+    const initCanvas = () => {
+      if (fabricCanvasRef.current) {
+        fabricCanvasRef.current.dispose();
+      }
 
-    onReady(canvas);
+      const availableWidth = container.offsetWidth * 0.9;
+      const availableHeight = container.offsetHeight * 0.9;
+
+      const scale = Math.min(
+        availableWidth / canvasWidthPx,
+        availableHeight / canvasHeightPx,
+        1
+      );
+
+      const canvas = new fabric.Canvas(canvasEl.current, {
+        width: canvasWidthPx,
+        height: canvasHeightPx,
+        backgroundColor: '#ffffff',
+        selectionColor: 'rgba(208, 184, 255, 0.3)',
+        selectionBorderColor: 'rgb(208, 184, 255)',
+        selectionLineWidth: 2,
+      });
+      
+      canvas.setDimensions({
+          width: canvasWidthPx * scale,
+          height: canvasHeightPx * scale
+      });
+      canvas.setZoom(scale);
+      canvas.renderAll();
+      
+      fabricCanvasRef.current = canvas;
+      onReady(canvas);
+    }
+    
+    initCanvas();
 
     const ro = new ResizeObserver(() => {
+        const canvas = fabricCanvasRef.current;
+        if (!canvas) return;
+
         const newScale = Math.min(
           (container.offsetWidth * 0.9) / canvasWidthPx,
           (container.offsetHeight * 0.9) / canvasHeightPx,
@@ -65,7 +79,11 @@ export function FabricCanvas({ sizeCm, onReady }: FabricCanvasProps) {
 
     return () => {
       ro.disconnect();
-      canvas.dispose();
+      if (fabricCanvasRef.current) {
+        fabricCanvasRef.current.dispose();
+        fabricCanvasRef.current = null;
+      }
+      onReady(null);
     };
   }, [sizeCm, onReady]);
 
