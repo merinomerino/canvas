@@ -48,6 +48,18 @@ export function CanvasComposer() {
   const handleImageUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file || !fabricCanvas) return;
+
+    const validImageTypes = ['image/jpeg', 'image/png', 'image/gif', 'image/svg+xml'];
+    if (!validImageTypes.includes(file.type)) {
+      toast({
+        variant: "destructive",
+        title: "Invalid File Type",
+        description: "Please upload a valid image file (jpg, png, gif, svg).",
+      });
+      if (e.target) e.target.value = '';
+      return;
+    }
+    
     const reader = new FileReader();
     reader.onload = (f) => {
       const data = f.target?.result as string;
@@ -132,7 +144,7 @@ export function CanvasComposer() {
               <CardDescription>Upload an image to place on the canvas.</CardDescription>
             </CardHeader>
             <CardContent>
-              <input type="file" accept="image/*" ref={fileInputRef} onChange={handleImageUpload} className="hidden" />
+              <input type="file" accept="image/jpeg,image/png,image/gif,image/svg+xml" ref={fileInputRef} onChange={handleImageUpload} className="hidden" />
               <Button onClick={triggerFileUpload} className="w-full" variant="outline"><Upload /> Upload Image</Button>
             </CardContent>
           </Card>
