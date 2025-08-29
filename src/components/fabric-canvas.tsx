@@ -19,7 +19,6 @@ export const FabricCanvas = memo(function FabricCanvas({ sizeCm, onReady }: Fabr
     if (!canvasEl.current) return;
 
     const canvas = new fabric.Canvas(canvasEl.current, {
-      backgroundColor: '#ffffff',
       selectionColor: 'rgba(208, 184, 255, 0.3)',
       selectionBorderColor: 'rgb(208, 184, 255)',
       selectionLineWidth: 2,
@@ -82,7 +81,9 @@ export const FabricCanvas = memo(function FabricCanvas({ sizeCm, onReady }: Fabr
 
   return (
     <div ref={canvasContainer} className="w-full h-full flex items-center justify-center">
-      <canvas ref={canvasEl} className="border border-dashed rounded-lg shadow-inner bg-white" />
+      <canvas ref={canvasEl} className="border border-dashed rounded-lg shadow-inner" />
     </div>
   );
 });
+
+    

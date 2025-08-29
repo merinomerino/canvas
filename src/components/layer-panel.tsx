@@ -46,7 +46,6 @@ export function LayerPanel({ canvasRef, objects, onLayerUpdate }: LayerPanelProp
   const bringToFront = (obj: fabric.Object) => {
     if (canvas) {
       canvas.bringToFront(obj);
-      canvas.renderAll();
       onLayerUpdate();
     }
   };
@@ -54,7 +53,6 @@ export function LayerPanel({ canvasRef, objects, onLayerUpdate }: LayerPanelProp
   const sendToBack = (obj: fabric.Object) => {
     if (canvas) {
       canvas.sendToBack(obj);
-      canvas.renderAll();
       onLayerUpdate();
     }
   };
@@ -62,7 +60,6 @@ export function LayerPanel({ canvasRef, objects, onLayerUpdate }: LayerPanelProp
   const moveForward = (obj: fabric.Object) => {
     if (canvas) {
       canvas.bringForward(obj);
-      canvas.renderAll();
       onLayerUpdate();
     }
   };
@@ -70,7 +67,6 @@ export function LayerPanel({ canvasRef, objects, onLayerUpdate }: LayerPanelProp
   const moveBackward = (obj: fabric.Object) => {
     if (canvas) {
       canvas.sendBackwards(obj);
-      canvas.renderAll();
       onLayerUpdate();
     }
   };
@@ -79,7 +75,6 @@ export function LayerPanel({ canvasRef, objects, onLayerUpdate }: LayerPanelProp
     if (canvas) {
       canvas.remove(obj);
       canvas.discardActiveObject();
-      canvas.renderAll();
       onLayerUpdate();
     }
   };
@@ -132,3 +127,5 @@ export function LayerPanel({ canvasRef, objects, onLayerUpdate }: LayerPanelProp
     </Card>
   );
 }
+
+    

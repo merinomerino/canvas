@@ -4,6 +4,7 @@ import { useState, useRef, useCallback, useEffect } from 'react';
 import type { fabric } from 'fabric';
 import dynamic from 'next/dynamic';
 import { Download, Upload, ZoomIn, ZoomOut, Redo, Undo, Trash2 } from 'lucide-react';
+import { cmToPx } from '@/lib/conversions';
 
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
@@ -38,14 +39,43 @@ export function CanvasComposer() {
   const updateLayers = useCallback(() => {
     const canvas = fabricCanvasRef.current;
     if (canvas) {
-      setCanvasObjects(canvas.getObjects());
+      setCanvasObjects(canvas.getObjects().filter(o => o.data?.type !== 'background'));
     }
   }, []);
+
+  const addBackground = useCallback(() => {
+    const canvas = fabricCanvasRef.current;
+    if (!canvas) return;
+
+    const widthPx = cmToPx(lienzoCm.width);
+    const heightPx = cmToPx(lienzoCm.height);
+
+    // Remove old background if it exists
+    const oldBackground = canvas.getObjects().find(o => o.data?.type === 'background');
+    if (oldBackground) {
+        canvas.remove(oldBackground);
+    }
+    
+    const background = new fabric.Rect({
+      width: widthPx,
+      height: heightPx,
+      fill: '#ffffff',
+      selectable: false,
+      evented: false,
+      data: { type: 'background' },
+    });
+    
+    canvas.add(background);
+    canvas.sendToBack(background);
+    canvas.renderAll();
+    updateLayers();
+  }, [lienzoCm.width, lienzoCm.height, updateLayers]);
+
 
   const saveState = useCallback(() => {
     const canvas = fabricCanvasRef.current;
     if (canvas && isCanvasModified) {
-      const json = JSON.stringify(canvas.toJSON());
+      const json = JSON.stringify(canvas.toJSON(['data']));
       setHistory(prev => ({
         undo: [...prev.undo, json],
         redo: []
@@ -101,6 +131,13 @@ export function CanvasComposer() {
       })
     }
   };
+
+  useEffect(() => {
+    if (fabricCanvasRef.current) {
+      addBackground();
+    }
+  }, [lienzoCm, addBackground]);
+
 
   const handleImageUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
@@ -166,7 +203,7 @@ export function CanvasComposer() {
 
   const handleExport = () => {
     const fabricCanvas = fabricCanvasRef.current;
-    if (!fabricCanvas || fabricCanvas.getObjects().length === 0) {
+    if (!fabricCanvas || fabricCanvas.getObjects().length <= 1) { // <= 1 to account for background
       toast({
         variant: "destructive",
         title: "Canvas is Empty",
@@ -174,9 +211,10 @@ export function CanvasComposer() {
       });
       return;
     }
-    // Set background to transparent for export, then revert
-    const originalBg = fabricCanvas.backgroundColor;
-    fabricCanvas.backgroundColor = 'transparent';
+
+    // Hide background for export
+    const background = fabricCanvas.getObjects().find(o => o.data?.type === 'background');
+    if (background) background.set({ visible: false });
     fabricCanvas.renderAll();
 
     const dataURL = fabricCanvas.toDataURL({
@@ -184,9 +222,11 @@ export function CanvasComposer() {
       quality: 1.0,
       multiplier: 300 / 96,
     });
-
-    fabricCanvas.backgroundColor = originalBg;
+    
+    // Show background again
+    if (background) background.set({ visible: true });
     fabricCanvas.renderAll();
+
 
     setDesignDataURL(dataURL);
     toast({
@@ -226,8 +266,9 @@ export function CanvasComposer() {
   const setCanvas = useCallback((canvas: fabric.Canvas | null) => {
     fabricCanvasRef.current = canvas;
     if (canvas) {
+        addBackground();
         // Initial state save
-        const json = JSON.stringify(canvas.toJSON());
+        const json = JSON.stringify(canvas.toJSON(['data']));
         setHistory({ undo: [json], redo: [] });
         
         const onModified = () => setIsCanvasModified(true);
@@ -242,7 +283,7 @@ export function CanvasComposer() {
         
         updateLayers();
     }
-  }, [updateLayers]);
+  }, [updateLayers, addBackground]);
 
   // Effect to save state after a modification and a short delay
   useEffect(() => {
@@ -300,6 +341,7 @@ export function CanvasComposer() {
             canvasRef={fabricCanvasRef}
             objects={canvasObjects}
             onLayerUpdate={() => {
+              updateLayers();
               setIsCanvasModified(true);
             }}
           />
@@ -333,3 +375,5 @@ export function CanvasComposer() {
     </div>
   );
 }
+
+    
