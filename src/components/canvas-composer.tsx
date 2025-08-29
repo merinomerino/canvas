@@ -133,8 +133,13 @@ export function CanvasComposer() {
   };
 
   useEffect(() => {
-    if (fabricCanvasRef.current) {
+    const canvas = fabricCanvasRef.current;
+    if (canvas) {
       addBackground();
+       // Clear existing objects except background
+      const objects = canvas.getObjects().filter(o => o.data?.type !== 'background');
+      objects.forEach(o => canvas.remove(o));
+      canvas.renderAll();
     }
   }, [lienzoCm, addBackground]);
 
@@ -257,7 +262,7 @@ export function CanvasComposer() {
         if(activeObjects.length > 0) {
             activeObjects.forEach(obj => canvas.remove(obj));
             canvas.discardActiveObject();
-            canvas.requestRenderAll();
+            canvas.renderAll();
             setIsCanvasModified(true);
         }
     }
@@ -280,6 +285,38 @@ export function CanvasComposer() {
         canvas.on('selection:created', onSelection);
         canvas.on('selection:updated', onSelection);
         canvas.on('selection:cleared', onSelection);
+
+        canvas.on('object:moving', (e) => {
+          const obj = e.target;
+          if (!obj) return;
+      
+          // if object is too big ignore
+          if (
+            obj.getScaledHeight() > (canvas.getHeight() ?? 0) ||
+            obj.getScaledWidth() > (canvas.getWidth() ?? 0)
+          ) {
+            return;
+          }
+      
+          obj.setCoords();
+      
+          const bound = obj.getBoundingRect();
+          const objWidth = bound.width;
+          const objHeight = bound.height;
+      
+          if (bound.left < 0) {
+            obj.left = 0;
+          }
+          if (bound.top < 0) {
+            obj.top = 0;
+          }
+          if (bound.left + objWidth > (canvas.getWidth() ?? 0)) {
+            obj.left = (canvas.getWidth() ?? 0) - objWidth;
+          }
+          if (bound.top + objHeight > (canvas.getHeight() ?? 0)) {
+            obj.top = (canvas.getHeight() ?? 0) - objHeight;
+          }
+        });
         
         updateLayers();
     }
