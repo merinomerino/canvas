@@ -16,19 +16,31 @@ export const PAPER_SIZES_CM = Object.fromEntries(
 ) as Record<keyof typeof PAPER_SIZES_IN, { width: number; height: number; name: string }>;
 
 export function calculateCopies(
-  lienzoCm: { width: number; height: number },
+  designCm: { width: number; height: number },
   paperKey: keyof typeof PAPER_SIZES_CM,
   orientation: 'portrait' | 'landscape'
 ) {
-  if (!lienzoCm.width || !lienzoCm.height) {
+  if (!designCm.width || !designCm.height) {
     return { cols: 0, rows: 0, total: 0 };
   }
   const paperCm = PAPER_SIZES_CM[paperKey];
   const paperWidth = orientation === 'portrait' ? paperCm.width : paperCm.height;
   const paperHeight = orientation === 'portrait' ? paperCm.height : paperCm.width;
 
-  const cols = Math.floor(paperWidth / lienzoCm.width);
-  const rows = Math.floor(paperHeight / lienzoCm.height);
+  // Calculation for portrait orientation of the design
+  const colsPortrait = Math.floor(paperWidth / designCm.width);
+  const rowsPortrait = Math.floor(paperHeight / designCm.height);
+  const totalPortrait = colsPortrait * rowsPortrait;
 
-  return { cols, rows, total: cols * rows };
+  // Calculation for landscape orientation of the design
+  const colsLandscape = Math.floor(paperWidth / designCm.height);
+  const rowsLandscape = Math.floor(paperHeight / designCm.width);
+  const totalLandscape = colsLandscape * rowsLandscape;
+
+  // Use the orientation that yields more copies
+  if (totalPortrait > totalLandscape) {
+    return { cols: colsPortrait, rows: rowsPortrait, total: totalPortrait };
+  } else {
+    return { cols: colsLandscape, rows: rowsLandscape, total: totalLandscape };
+  }
 }

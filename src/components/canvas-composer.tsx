@@ -4,7 +4,7 @@ import { useState, useRef, useCallback, useEffect } from 'react';
 import type { fabric } from 'fabric';
 import dynamic from 'next/dynamic';
 import { Download, Upload, ZoomIn, ZoomOut, Redo, Undo, Trash2 } from 'lucide-react';
-import { cmToPx } from '@/lib/conversions';
+import { cmToPx, pxToCm } from '@/lib/conversions';
 
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
@@ -29,6 +29,7 @@ export function CanvasComposer() {
   const [lienzoCm, setLienzoCm] = useState({ width: 8.5, height: 11 });
   const [lienzoInput, setLienzoInput] = useState({ width: '8.5', height: '11' });
   const [designDataURL, setDesignDataURL] = useState<string | null>(null);
+  const [designCm, setDesignCm] = useState({ width: 0, height: 0 });
   const fabricCanvasRef = useRef<fabric.Canvas | null>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
   const { toast } = useToast();
@@ -154,8 +155,6 @@ export function CanvasComposer() {
 
     if (!file || !fabricCanvas) return;
     
-    console.log(`File selected: ${file.name} ${file.type}`);
-
     const validImageTypes = ['image/jpeg', 'image/png', 'image/gif', 'image/svg+xml'];
     if (!validImageTypes.includes(file.type)) {
       toast({
@@ -168,42 +167,31 @@ export function CanvasComposer() {
     }
     
     const reader = new FileReader();
-    console.log("FileReader.readAsDataURL called");
     reader.onload = (f) => {
-      console.log("FileReader onload event");
       const data = f.target?.result as string;
       if (!data) return;
-      
-      console.log(`Image data URL created, length: ${data.length}`);
 
       fabric.Image.fromURL(data, (img) => {
-        console.log("fabric.Image.fromURL callback executed");
         if (!img) return;
 
         const canvasWidth = cmToPx(lienzoCm.width);
         const canvasHeight = cmToPx(lienzoCm.height);
-        console.log(`Canvas dimensions: ${canvasWidth} x ${canvasHeight}`);
         
         img.scaleToWidth(canvasWidth * 0.8);
         if (img.getScaledHeight() > canvasHeight * 0.8) {
           img.scaleToHeight(canvasHeight * 0.8);
         }
-        console.log("Image scaled");
         
         fabricCanvas.add(img);
-        console.log("Image added to canvas");
         
         const background = fabricCanvas.getObjects().find(o => o.data?.type === 'background');
         if (background) {
           fabricCanvas.centerObject(img);
         }
 
-        console.log("Image centered");
         img.setCoords();
         fabricCanvas.setActiveObject(img);
-        console.log("Image set as active object");
         fabricCanvas.renderAll();
-        console.log("Canvas re-rendered");
         setIsCanvasModified(true); // Mark canvas as modified
       }, { crossOrigin: 'anonymous' });
     };
@@ -217,7 +205,9 @@ export function CanvasComposer() {
 
   const handleExport = () => {
     const fabricCanvas = fabricCanvasRef.current;
-    if (!fabricCanvas || fabricCanvas.getObjects().length <= 1) { // <= 1 to account for background
+    const designObjects = fabricCanvas?.getObjects().filter(o => o.data?.type !== 'background');
+
+    if (!fabricCanvas || !designObjects || designObjects.length === 0) {
       toast({
         variant: "destructive",
         title: "Canvas is Empty",
@@ -225,25 +215,25 @@ export function CanvasComposer() {
       });
       return;
     }
-
-    const background = fabricCanvas.getObjects().find(o => o.data?.type === 'background');
-    if (!background) {
-      toast({ variant: "destructive", title: "Export Error", description: "Background layer not found." });
-      return;
-    }
+    
+    // Create a group of all design objects to get their combined bounding box
+    const designGroup = new fabric.Group(designObjects);
+    const bounds = designGroup.getBoundingRect();
+    
+    // Ungroup objects after getting bounds to avoid altering the canvas
+    designGroup.destroy();
 
     const originalVpt = fabricCanvas.viewportTransform;
-
     // Temporarily reset viewport for export
     fabricCanvas.setViewportTransform([1, 0, 0, 1, 0, 0]);
 
     const dataURL = fabricCanvas.toDataURL({
       format: 'png',
       quality: 1.0,
-      left: background.left,
-      top: background.top,
-      width: background.width,
-      height: background.height,
+      left: bounds.left,
+      top: bounds.top,
+      width: bounds.width,
+      height: bounds.height,
     });
     
     // Restore viewport
@@ -251,6 +241,11 @@ export function CanvasComposer() {
     fabricCanvas.renderAll();
 
     setDesignDataURL(dataURL);
+    setDesignCm({
+      width: pxToCm(bounds.width),
+      height: pxToCm(bounds.height),
+    })
+
     toast({
       title: "Design Exported",
       description: "Your design is ready for print preview.",
@@ -380,7 +375,7 @@ export function CanvasComposer() {
           </Card>
           <Separator />
           {designDataURL && (
-            <PrintPreview designDataURL={designDataURL} lienzoCm={lienzoCm} />
+            <PrintPreview designDataURL={designDataURL} designCm={designCm} />
           )}
         </aside>
         <main className="flex-1 p-8 flex flex-col items-center justify-center bg-muted/30 relative">

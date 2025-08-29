@@ -21,10 +21,10 @@ import { useToast } from "@/hooks/use-toast";
 
 interface PrintPreviewProps {
   designDataURL: string;
-  lienzoCm: { width: number; height: number };
+  designCm: { width: number; height: number };
 }
 
-export function PrintPreview({ designDataURL, lienzoCm }: PrintPreviewProps) {
+export function PrintPreview({ designDataURL, designCm }: PrintPreviewProps) {
   const [paperType, setPaperType] = useState<keyof typeof PAPER_SIZES_IN>('letter');
   const [orientation, setOrientation] = useState<'portrait' | 'landscape'>('portrait');
   const [copies, setCopies] = useState({ cols: 0, rows: 0, total: 0 });
@@ -32,8 +32,8 @@ export function PrintPreview({ designDataURL, lienzoCm }: PrintPreviewProps) {
   const { toast } = useToast();
 
   useEffect(() => {
-    setCopies(calculateCopies(lienzoCm, paperType, orientation));
-  }, [lienzoCm, paperType, orientation]);
+    setCopies(calculateCopies(designCm, paperType, orientation));
+  }, [designCm, paperType, orientation]);
   
   const createPdf = async () => {
     setIsExporting(true);
@@ -138,6 +138,7 @@ export function PrintPreview({ designDataURL, lienzoCm }: PrintPreviewProps) {
           className="border rounded-lg p-1 bg-card-foreground/5"
         >
             <div
+                id="print-preview-grid"
                 className="grid bg-white"
                 style={{
                     aspectRatio: `${paperDetails.width} / ${paperDetails.height}`,
@@ -147,7 +148,7 @@ export function PrintPreview({ designDataURL, lienzoCm }: PrintPreviewProps) {
                 }}
             >
                 {copies.total > 0 && Array.from({ length: copies.total }).map((_, idx) => (
-                <div key={idx} className="flex items-center justify-center overflow-hidden bg-white">
+                <div key={idx} className="flex items-center justify-center overflow-hidden bg-white p-0.5">
                     <img
                         src={designDataURL}
                         alt={`design copy ${idx + 1}`}
@@ -182,7 +183,7 @@ export function PrintPreview({ designDataURL, lienzoCm }: PrintPreviewProps) {
             }}
         >
             {Array.from({ length: copies.total }).map((_, idx) => (
-                <div key={idx} style={{ padding: '2px', boxSizing: 'border-box' }}>
+                <div key={idx} style={{ padding: '2px', boxSizing: 'border-box', background: 'white' }}>
                     <img
                         src={designDataURL}
                         alt=""
