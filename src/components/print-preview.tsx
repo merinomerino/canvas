@@ -171,13 +171,13 @@ export function PrintPreview({ designDataURL, designCm }: PrintPreviewProps) {
         </Button>
       </CardContent>
 
-      {/* Hidden div for html2canvas to capture */}
-      <div id="print-source" className="fixed -left-[9999px] -top-[9999px]" style={{ width: '1000px' }}>
+      {/* Hidden div for html2canvas to capture, sized for quality */}
+      <div id="print-source" className="fixed -left-[9999px] -top-[9999px]" style={{ width: '1024px' }}>
          <div
             className="grid"
             style={{
-                width: `${paperDetails.width * 100}px`,
-                height: `${paperDetails.height * 100}px`,
+                width: '1024px',
+                height: `${1024 * (paperDetails.height / paperDetails.width)}px`,
                 gridTemplateColumns: `repeat(${copies.cols}, 1fr)`,
                 gridTemplateRows: `repeat(${copies.rows}, 1fr)`,
             }}

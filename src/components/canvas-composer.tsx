@@ -302,6 +302,31 @@ export function CanvasComposer() {
         canvas.on('selection:created', onSelection);
         canvas.on('selection:updated', onSelection);
         canvas.on('selection:cleared', onSelection);
+        canvas.on('object:moving', (e) => {
+            if (!e.target) return;
+        
+            const obj = e.target;
+            const bound = obj.getBoundingRect();
+            const background = canvas.getObjects().find(o => o.data?.type === 'background');
+            if(!background) return;
+
+            const canvasBound = background.getBoundingRect();
+            const { left, top, width, height } = canvasBound;
+        
+            // Check boundaries
+            if (bound.left >= left + width - bound.width) {
+              obj.left = left + width - bound.width;
+            }
+            if (bound.top >= top + height - bound.height) {
+              obj.top = top + height - bound.height;
+            }
+            if (bound.left < left) {
+              obj.left = left;
+            }
+            if (bound.top < top) {
+              obj.top = top;
+            }
+        });
 
         updateLayers();
     }
