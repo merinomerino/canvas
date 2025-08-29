@@ -46,11 +46,22 @@ export function CanvasComposer() {
   };
 
   const handleImageUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
+    console.log("handleImageUpload triggered");
     const file = e.target.files?.[0];
-    if (!file || !fabricCanvas) return;
+    if (!file) {
+      console.log("No file selected");
+      return;
+    }
+    if(!fabricCanvas) {
+      console.log("Fabric canvas not ready");
+      return;
+    }
+
+    console.log("File selected:", file.name, file.type);
 
     const validImageTypes = ['image/jpeg', 'image/png', 'image/gif', 'image/svg+xml'];
     if (!validImageTypes.includes(file.type)) {
+      console.log("Invalid file type");
       toast({
         variant: "destructive",
         title: "Invalid File Type",
@@ -62,21 +73,44 @@ export function CanvasComposer() {
     
     const reader = new FileReader();
     reader.onload = (f) => {
+      console.log("FileReader onload event");
       const data = f.target?.result as string;
+      if (!data) {
+        console.log("FileReader result is empty");
+        return;
+      }
+      console.log("Image data URL created, length:", data.length);
       fabric.Image.fromURL(data, (img) => {
+        console.log("fabric.Image.fromURL callback executed");
+        if (!img) {
+            console.error("Failed to create fabric.Image object");
+            return;
+        }
         const canvasWidth = fabricCanvas.getWidth() ?? 0;
         const canvasHeight = fabricCanvas.getHeight() ?? 0;
+        console.log("Canvas dimensions:", canvasWidth, "x", canvasHeight);
+
         img.scaleToWidth(canvasWidth * 0.8);
         if (img.getScaledHeight() > canvasHeight * 0.8) {
           img.scaleToHeight(canvasHeight * 0.8);
         }
+        console.log("Image scaled");
+
         fabricCanvas.add(img);
+        console.log("Image added to canvas");
         fabricCanvas.centerObject(img);
+        console.log("Image centered");
         fabricCanvas.setActiveObject(img);
+        console.log("Image set as active object");
         fabricCanvas.renderAll();
-      });
+        console.log("Canvas re-rendered");
+      }, { crossOrigin: 'anonymous' });
+    };
+    reader.onerror = (error) => {
+        console.error("FileReader error:", error);
     };
     reader.readAsDataURL(file);
+    console.log("FileReader.readAsDataURL called");
     if (e.target) e.target.value = '';
   };
 
