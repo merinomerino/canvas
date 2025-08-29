@@ -18,24 +18,11 @@ export const FabricCanvas = memo(function FabricCanvas({ sizeCm, onReady }: Fabr
   useEffect(() => {
     if (!canvasEl.current) return;
     
-    const dpi = 96;
-    const canvasWidthPx = cmToPx(sizeCm.width, dpi);
-    const canvasHeightPx = cmToPx(sizeCm.height, dpi);
-    
-    const clipPath = new fabric.Rect({
-        left: 0,
-        top: 0,
-        width: canvasWidthPx,
-        height: canvasHeightPx,
-        absolutePositioned: true
-    });
-
     const canvas = new fabric.Canvas(canvasEl.current, {
       selectionColor: 'rgba(208, 184, 255, 0.3)',
       selectionBorderColor: 'rgb(208, 184, 255)',
       selectionLineWidth: 2,
       preserveObjectStacking: true,
-      clipPath: clipPath,
     });
     fabricCanvasRef.current = canvas;
     onReady(canvas);
@@ -45,7 +32,8 @@ export const FabricCanvas = memo(function FabricCanvas({ sizeCm, onReady }: Fabr
       canvas.dispose();
       fabricCanvasRef.current = null;
     };
-  }, [onReady, sizeCm.height, sizeCm.width]);
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [onReady]);
 
   // Handle canvas resizing and dimension changes
   useEffect(() => {
@@ -54,48 +42,52 @@ export const FabricCanvas = memo(function FabricCanvas({ sizeCm, onReady }: Fabr
     if (!canvas || !container) return;
 
     const dpi = 96;
-    const canvasWidthPx = cmToPx(sizeCm.width, dpi);
-    const canvasHeightPx = cmToPx(sizeCm.height, dpi);
-    
+    const visibleWidthPx = cmToPx(sizeCm.width, dpi);
+    const visibleHeightPx = cmToPx(sizeCm.height, dpi);
+
+    // Make the fabric canvas larger than the visible area to show controls
+    const PADDING = 100; // Extra space around the visible area
+    const canvasWidthPx = visibleWidthPx + PADDING * 2;
+    const canvasHeightPx = visibleHeightPx + PADDING * 2;
+
     const updateCanvasSize = () => {
-      const availableWidth = container.offsetWidth * 0.9;
-      const availableHeight = container.offsetHeight * 0.9;
+      const parent = container.parentElement;
+      if (!parent) return;
 
+      const availableWidth = parent.offsetWidth * 0.9;
+      const availableHeight = parent.offsetHeight * 0.9;
+      
       const scale = Math.min(
-        availableWidth / canvasWidthPx,
-        availableHeight / canvasHeightPx,
-        1
+        availableWidth / visibleWidthPx,
+        availableHeight / visibleHeightPx
       );
-
+      
+      container.style.width = `${visibleWidthPx * scale}px`;
+      container.style.height = `${visibleHeightPx * scale}px`;
+      
       canvas.setDimensions({
-          width: canvasWidthPx,
-          height: canvasHeightPx
+        width: canvasWidthPx,
+        height: canvasHeightPx,
       });
-      
-      const clipPath = new fabric.Rect({
-          left: 0,
-          top: 0,
-          width: canvasWidthPx,
-          height: canvasHeightPx,
-          absolutePositioned: true
-      });
-      canvas.clipPath = clipPath;
 
-      canvas.setViewportTransform([scale, 0, 0, scale, 0, 0]);
-      
-      canvas.setWidth(canvasWidthPx);
-      canvas.setHeight(canvasHeightPx);
-      
       canvas.setZoom(scale);
+      // Center the viewport on the visible area
+      const vpt = canvas.viewportTransform;
+      if(vpt) {
+        vpt[4] = (container.offsetWidth - (visibleWidthPx * scale)) / 2 - (PADDING * scale);
+        vpt[5] = (container.offsetHeight - (visibleHeightPx * scale)) / 2 - (PADDING * scale);
+      }
       
       canvas.renderAll();
     };
 
     updateCanvasSize();
     
-    // We still use ResizeObserver to handle container size changes
     const ro = new ResizeObserver(updateCanvasSize);
-    ro.observe(container);
+    if(container.parentElement) {
+      ro.observe(container.parentElement);
+    }
+    
 
     return () => {
       ro.disconnect();
@@ -103,10 +95,11 @@ export const FabricCanvas = memo(function FabricCanvas({ sizeCm, onReady }: Fabr
   }, [sizeCm]);
 
   return (
-    <div ref={canvasContainer} className="w-full h-full flex items-center justify-center">
-      <canvas ref={canvasEl} className="border border-dashed rounded-lg shadow-inner" />
+    <div 
+      ref={canvasContainer} 
+      className="overflow-hidden border border-dashed rounded-lg shadow-inner bg-muted/20"
+    >
+      <canvas ref={canvasEl}/>
     </div>
   );
 });
-
-    

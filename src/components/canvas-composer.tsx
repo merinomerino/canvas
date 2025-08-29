@@ -47,8 +47,9 @@ export function CanvasComposer() {
     const canvas = fabricCanvasRef.current;
     if (!canvas) return;
 
-    const widthPx = cmToPx(lienzoCm.width);
-    const heightPx = cmToPx(lienzoCm.height);
+    const dpi = 96;
+    const widthPx = cmToPx(lienzoCm.width, dpi);
+    const heightPx = cmToPx(lienzoCm.height, dpi);
 
     // Remove old background if it exists
     const oldBackground = canvas.getObjects().find(o => o.data?.type === 'background');
@@ -56,7 +57,10 @@ export function CanvasComposer() {
         canvas.remove(oldBackground);
     }
     
+    const PADDING = 100;
     const background = new fabric.Rect({
+      left: PADDING,
+      top: PADDING,
       width: widthPx,
       height: heightPx,
       fill: '#ffffff',
@@ -176,8 +180,8 @@ export function CanvasComposer() {
         console.log("fabric.Image.fromURL callback executed");
         if (!img) return;
 
-        const canvasWidth = fabricCanvas.getWidth() ?? 0;
-        const canvasHeight = fabricCanvas.getHeight() ?? 0;
+        const canvasWidth = cmToPx(lienzoCm.width);
+        const canvasHeight = cmToPx(lienzoCm.height);
         console.log(`Canvas dimensions: ${canvasWidth} x ${canvasHeight}`);
         
         img.scaleToWidth(canvasWidth * 0.8);
@@ -188,7 +192,12 @@ export function CanvasComposer() {
         
         fabricCanvas.add(img);
         console.log("Image added to canvas");
-        fabricCanvas.centerObject(img);
+        
+        const background = fabricCanvas.getObjects().find(o => o.data?.type === 'background');
+        if (background) {
+          fabricCanvas.centerObject(img);
+        }
+
         console.log("Image centered");
         img.setCoords();
         fabricCanvas.setActiveObject(img);
@@ -217,21 +226,29 @@ export function CanvasComposer() {
       return;
     }
 
-    // Hide background for export
     const background = fabricCanvas.getObjects().find(o => o.data?.type === 'background');
-    if (background) background.set({ visible: false });
-    fabricCanvas.renderAll();
+    if (!background) {
+      toast({ variant: "destructive", title: "Export Error", description: "Background layer not found." });
+      return;
+    }
+
+    const originalVpt = fabricCanvas.viewportTransform;
+
+    // Temporarily reset viewport for export
+    fabricCanvas.setViewportTransform([1, 0, 0, 1, 0, 0]);
 
     const dataURL = fabricCanvas.toDataURL({
       format: 'png',
       quality: 1.0,
-      multiplier: 300 / 96,
+      left: background.left,
+      top: background.top,
+      width: background.width,
+      height: background.height,
     });
     
-    // Show background again
-    if (background) background.set({ visible: true });
+    // Restore viewport
+    if(originalVpt) fabricCanvas.setViewportTransform(originalVpt);
     fabricCanvas.renderAll();
-
 
     setDesignDataURL(dataURL);
     toast({
@@ -380,5 +397,3 @@ export function CanvasComposer() {
     </div>
   );
 }
-
-    
