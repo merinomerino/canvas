@@ -151,7 +151,7 @@ export function CanvasComposer() {
         img.setCoords();
         fabricCanvas.setActiveObject(img);
         console.log("Image set as active object");
-        fabricCanvas.requestRenderAll();
+        fabricCanvas.renderAll();
         console.log("Canvas re-rendered");
         setIsCanvasModified(true); // Mark canvas as modified
       }, { crossOrigin: 'anonymous' });
