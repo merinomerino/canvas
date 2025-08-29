@@ -27,6 +27,11 @@ export function calculateCopies(
   const paperWidth = orientation === 'portrait' ? paperCm.width : paperCm.height;
   const paperHeight = orientation === 'portrait' ? paperCm.height : paperCm.width;
 
+  console.log('--- Inside calculateCopies ---');
+  console.log(`Input Design (cm): ${designCm.width.toFixed(2)} x ${designCm.height.toFixed(2)}`);
+  console.log(`Input Paper (cm): ${paperWidth.toFixed(2)} x ${paperHeight.toFixed(2)}`);
+
+
   // Calculation for portrait orientation of the design
   const colsPortrait = Math.floor(paperWidth / designCm.width);
   const rowsPortrait = Math.floor(paperHeight / designCm.height);
@@ -36,6 +41,9 @@ export function calculateCopies(
   const colsLandscape = Math.floor(paperWidth / designCm.height);
   const rowsLandscape = Math.floor(paperHeight / designCm.width);
   const totalLandscape = colsLandscape * rowsLandscape;
+
+  console.log(`Portrait fit: ${colsPortrait} cols x ${rowsPortrait} rows = ${totalPortrait} copies`);
+  console.log(`Landscape fit: ${colsLandscape} cols x ${rowsLandscape} rows = ${totalLandscape} copies`);
 
   // Use the orientation that yields more copies
   if (totalPortrait > totalLandscape) {

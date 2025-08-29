@@ -18,6 +18,7 @@ import {
 import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group';
 import { FileDown, Image as ImageIcon } from 'lucide-react';
 import { useToast } from "@/hooks/use-toast";
+import { inToCm } from '@/lib/conversions';
 
 interface PrintPreviewProps {
   designDataURL: string;
@@ -32,7 +33,19 @@ export function PrintPreview({ designDataURL, designCm }: PrintPreviewProps) {
   const { toast } = useToast();
 
   useEffect(() => {
-    setCopies(calculateCopies(designCm, paperType, orientation));
+    const calculatedCopies = calculateCopies(designCm, paperType, orientation);
+    setCopies(calculatedCopies);
+
+    console.log('--- Print Preview Calculation ---');
+    const paperIn = PAPER_SIZES_IN[paperType];
+    const paperWidthIn = orientation === 'portrait' ? paperIn.width : paperIn.height;
+    const paperHeightIn = orientation === 'portrait' ? paperIn.height : paperIn.width;
+    console.log(`Paper: ${paperIn.name} (${orientation})`);
+    console.log(`Paper Dimensions (in): ${paperWidthIn.toFixed(2)}in x ${paperHeightIn.toFixed(2)}in`);
+    console.log(`Paper Dimensions (cm): ${inToCm(paperWidthIn).toFixed(2)}cm x ${inToCm(paperHeightIn).toFixed(2)}cm`);
+    console.log(`Design Dimensions (cm): ${designCm.width.toFixed(2)}cm x ${designCm.height.toFixed(2)}cm`);
+    console.log('Calculation Result:', calculatedCopies);
+
   }, [designCm, paperType, orientation]);
   
   const createPdf = async () => {
