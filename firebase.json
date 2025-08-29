@@ -1,6 +1,6 @@
 {
   "hosting": {
-    "site": "canvascomposer-81775",
+    "site": "canvas-composer-cf2b3",
     "public": "out",
     "ignore": [
       "firebase.json",

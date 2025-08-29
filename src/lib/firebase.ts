@@ -5,13 +5,13 @@ import { initializeApp, getApps, getApp } from "firebase/app";
 
 // Your web app's Firebase configuration
 const firebaseConfig = {
-  apiKey: "AIzaSyCNyW3mBGlKRvUpjcRUeXFLh20n5lVgAWM",
-  authDomain: "pizza-bot-cehjyj.firebaseapp.com",
-  databaseURL: "https://pizza-bot-cehjyj.firebaseio.com",
-  projectId: "pizza-bot-cehjyj",
-  storageBucket: "pizza-bot-cehjyj.appspot.com",
-  messagingSenderId: "585662543218",
-  appId: "1:585662543218:web:fc40bd91bb273cb81559eb"
+  "projectId": "canvas-composer-cf2b3",
+  "appId": "1:487348006050:web:0c0b27ae3fd3399d407bfb",
+  "storageBucket": "canvas-composer-cf2b3.firebasestorage.app",
+  "apiKey": "AIzaSyBvWyK3dIxcVuX72NLo0UaXeOAFqXNCsos",
+  "authDomain": "canvas-composer-cf2b3.firebaseapp.com",
+  "measurementId": "",
+  "messagingSenderId": "487348006050"
 };
 
 // Initialize Firebase
