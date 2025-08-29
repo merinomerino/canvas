@@ -94,6 +94,8 @@ export function PrintPreview({ designDataURL, designCm }: PrintPreviewProps) {
       : { width: PAPER_SIZES_IN[paperType].height, height: PAPER_SIZES_IN[paperType].width })
     : { width: 1, height: 1 };
 
+    const designAspectRatio = designCm.width > 0 ? designCm.width / designCm.height : 1;
+
   return (
     <Card>
       <CardHeader>
@@ -148,16 +150,22 @@ export function PrintPreview({ designDataURL, designCm }: PrintPreviewProps) {
                 }}
             >
                 {copies.total > 0 && Array.from({ length: copies.total }).map((_, idx) => (
-                <div key={idx} className="flex items-center justify-center overflow-hidden bg-white p-0.5">
+                    <div
+                    key={idx}
+                    className="flex items-center justify-center bg-white p-0.5"
+                    style={{
+                      aspectRatio: `${designAspectRatio}`,
+                    }}
+                  >
                     <img
-                        src={designDataURL}
-                        alt={`design copy ${idx + 1}`}
-                        className="w-full h-full object-contain"
+                      src={designDataURL}
+                      alt={`design copy ${idx + 1}`}
+                      className="w-full h-full object-contain"
                     />
-                </div>
+                  </div>
                 ))}
                 {copies.total === 0 && (
-                    <div className="flex col-span-full row-span-full items-center justify-center text-muted-foreground text-sm">
+                    <div className="flex col-span-full row-span-full items-center justify-center text-muted-foreground text-sm p-4">
                         <ImageIcon className="mr-2 h-4 w-4"/>
                         Design does not fit on this paper size.
                     </div>
