@@ -30,25 +30,14 @@ export function calculateCopies(
   console.log('--- Inside calculateCopies ---');
   console.log(`Input Design (cm): ${designCm.width.toFixed(2)} x ${designCm.height.toFixed(2)}`);
   console.log(`Input Paper (cm): ${paperWidth.toFixed(2)} x ${paperHeight.toFixed(2)}`);
+  
+  // No longer tries to rotate the design automatically.
+  // It calculates the fit based on the design's original orientation.
+  const cols = Math.floor(paperWidth / designCm.width);
+  const rows = Math.floor(paperHeight / designCm.height);
+  const total = cols * rows;
 
+  console.log(`Fit: ${cols} cols x ${rows} rows = ${total} copies`);
 
-  // Calculation for portrait orientation of the design
-  const colsPortrait = Math.floor(paperWidth / designCm.width);
-  const rowsPortrait = Math.floor(paperHeight / designCm.height);
-  const totalPortrait = colsPortrait * rowsPortrait;
-
-  // Calculation for landscape orientation of the design
-  const colsLandscape = Math.floor(paperWidth / designCm.height);
-  const rowsLandscape = Math.floor(paperHeight / designCm.width);
-  const totalLandscape = colsLandscape * rowsLandscape;
-
-  console.log(`Portrait fit: ${colsPortrait} cols x ${rowsPortrait} rows = ${totalPortrait} copies`);
-  console.log(`Landscape fit: ${colsLandscape} cols x ${rowsLandscape} rows = ${totalLandscape} copies`);
-
-  // Use the orientation that yields more copies
-  if (totalPortrait > totalLandscape) {
-    return { cols: colsPortrait, rows: rowsPortrait, total: totalPortrait };
-  } else {
-    return { cols: colsLandscape, rows: rowsLandscape, total: totalLandscape };
-  }
+  return { cols, rows, total };
 }
