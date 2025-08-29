@@ -205,9 +205,19 @@ export function CanvasComposer() {
 
   const handleExport = () => {
     const fabricCanvas = fabricCanvasRef.current;
-    const designObjects = fabricCanvas?.getObjects().filter(o => o.data?.type !== 'background');
+    const background = fabricCanvas?.getObjects().find(o => o.data?.type === 'background');
 
-    if (!fabricCanvas || !designObjects || designObjects.length === 0) {
+    if (!fabricCanvas || !background) {
+      toast({
+        variant: "destructive",
+        title: "Canvas Error",
+        description: "The canvas background is not available for export.",
+      });
+      return;
+    }
+
+    const designObjects = fabricCanvas.getObjects().filter(o => o.data?.type !== 'background');
+    if (designObjects.length === 0) {
       toast({
         variant: "destructive",
         title: "Canvas is Empty",
@@ -215,13 +225,8 @@ export function CanvasComposer() {
       });
       return;
     }
-    
-    // Create a group of all design objects to get their combined bounding box
-    const designGroup = new fabric.Group(designObjects);
-    const bounds = designGroup.getBoundingRect();
-    
-    // Ungroup objects after getting bounds to avoid altering the canvas
-    designGroup.destroy();
+
+    const bounds = background.getBoundingRect();
 
     const originalVpt = fabricCanvas.viewportTransform;
     // Temporarily reset viewport for export
