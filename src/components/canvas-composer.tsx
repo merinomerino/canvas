@@ -11,6 +11,7 @@ import { Label } from '@/components/ui/label';
 import { Button } from '@/components/ui/button';
 import { Separator } from '@/components/ui/separator';
 import { PrintPreview } from './print-preview';
+import { LayerPanel } from './layer-panel';
 import { useToast } from "@/hooks/use-toast";
 
 const FabricCanvas = dynamic(() => import('./fabric-canvas').then(mod => mod.FabricCanvas), {
@@ -32,6 +33,14 @@ export function CanvasComposer() {
   const { toast } = useToast();
   const [history, setHistory] = useState<HistoryState>({ undo: [], redo: [] });
   const [isCanvasModified, setIsCanvasModified] = useState(false);
+  const [canvasObjects, setCanvasObjects] = useState<fabric.Object[]>([]);
+  
+  const updateLayers = useCallback(() => {
+    const canvas = fabricCanvasRef.current;
+    if (canvas) {
+      setCanvasObjects(canvas.getObjects());
+    }
+  }, []);
 
   const saveState = useCallback(() => {
     const canvas = fabricCanvasRef.current;
@@ -42,12 +51,13 @@ export function CanvasComposer() {
         redo: []
       }));
       setIsCanvasModified(false);
+      updateLayers();
     }
-  }, [isCanvasModified]);
+  }, [isCanvasModified, updateLayers]);
   
   const handleUndo = () => {
     const canvas = fabricCanvasRef.current;
-    if (canvas && history.undo.length > 1) { // aalways keep one state
+    if (canvas && history.undo.length > 1) { // always keep one state
       const lastState = history.undo.pop() as string;
       const currentState = history.undo[history.undo.length -1];
       setHistory(prev => ({
@@ -56,6 +66,7 @@ export function CanvasComposer() {
       }));
       canvas.loadFromJSON(JSON.parse(currentState), () => {
         canvas.renderAll();
+        updateLayers();
       });
     }
   };
@@ -70,6 +81,7 @@ export function CanvasComposer() {
       }));
       canvas.loadFromJSON(JSON.parse(nextState), () => {
         canvas.renderAll();
+        updateLayers();
       });
     }
   };
@@ -95,6 +107,8 @@ export function CanvasComposer() {
     const fabricCanvas = fabricCanvasRef.current;
 
     if (!file || !fabricCanvas) return;
+    
+    console.log(`File selected: ${file.name} ${file.type}`);
 
     const validImageTypes = ['image/jpeg', 'image/png', 'image/gif', 'image/svg+xml'];
     if (!validImageTypes.includes(file.type)) {
@@ -108,26 +122,37 @@ export function CanvasComposer() {
     }
     
     const reader = new FileReader();
+    console.log("FileReader.readAsDataURL called");
     reader.onload = (f) => {
+      console.log("FileReader onload event");
       const data = f.target?.result as string;
       if (!data) return;
       
+      console.log(`Image data URL created, length: ${data.length}`);
+
       fabric.Image.fromURL(data, (img) => {
+        console.log("fabric.Image.fromURL callback executed");
         if (!img) return;
 
         const canvasWidth = fabricCanvas.getWidth() ?? 0;
         const canvasHeight = fabricCanvas.getHeight() ?? 0;
+        console.log(`Canvas dimensions: ${canvasWidth} x ${canvasHeight}`);
         
         img.scaleToWidth(canvasWidth * 0.8);
         if (img.getScaledHeight() > canvasHeight * 0.8) {
           img.scaleToHeight(canvasHeight * 0.8);
         }
+        console.log("Image scaled");
         
         fabricCanvas.add(img);
+        console.log("Image added to canvas");
         fabricCanvas.centerObject(img);
+        console.log("Image centered");
         img.setCoords();
         fabricCanvas.setActiveObject(img);
+        console.log("Image set as active object");
         fabricCanvas.requestRenderAll();
+        console.log("Canvas re-rendered");
         setIsCanvasModified(true); // Mark canvas as modified
       }, { crossOrigin: 'anonymous' });
     };
@@ -205,11 +230,19 @@ export function CanvasComposer() {
         const json = JSON.stringify(canvas.toJSON());
         setHistory({ undo: [json], redo: [] });
         
-        canvas.on('object:modified', () => setIsCanvasModified(true));
-        canvas.on('object:added', () => setIsCanvasModified(true));
-        canvas.on('object:removed', () => setIsCanvasModified(true));
+        const onModified = () => setIsCanvasModified(true);
+        const onSelection = () => updateLayers();
+
+        canvas.on('object:modified', onModified);
+        canvas.on('object:added', onModified);
+        canvas.on('object:removed', onModified);
+        canvas.on('selection:created', onSelection);
+        canvas.on('selection:updated', onSelection);
+        canvas.on('selection:cleared', onSelection);
+        
+        updateLayers();
     }
-  }, []);
+  }, [updateLayers]);
 
   // Effect to save state after a modification and a short delay
   useEffect(() => {
@@ -261,6 +294,16 @@ export function CanvasComposer() {
               <Button onClick={triggerFileUpload} className="w-full" variant="outline"><Upload /> Upload Image</Button>
             </CardContent>
           </Card>
+          
+          <Separator />
+          <LayerPanel
+            canvasRef={fabricCanvasRef}
+            objects={canvasObjects}
+            onLayerUpdate={() => {
+              setIsCanvasModified(true);
+            }}
+          />
+
           <Separator />
           <Card>
             <CardHeader>
