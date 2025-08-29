@@ -74,7 +74,7 @@ export function CanvasComposer() {
         fabricCanvas.centerObject(img);
         fabricCanvas.setActiveObject(img);
         fabricCanvas.renderAll();
-      }, { crossOrigin: 'anonymous' });
+      });
     };
     reader.readAsDataURL(file);
     if (e.target) e.target.value = '';
